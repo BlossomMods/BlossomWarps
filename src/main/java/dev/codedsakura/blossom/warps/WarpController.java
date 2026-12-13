@@ -1,12 +1,10 @@
 package dev.codedsakura.blossom.warps;
 
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import dev.codedsakura.blossom.lib.data.ListDataController;
 import dev.codedsakura.blossom.lib.teleport.TeleportUtils;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -74,7 +72,7 @@ class Warp {
     }
 }
 
-class WarpController extends ListDataController<Warp> implements SuggestionProvider<CommandSourceStack> {
+class WarpController extends ListDataController<Warp> {
 
     @Override
     public List<Warp> defaultData() {
@@ -91,8 +89,7 @@ class WarpController extends ListDataController<Warp> implements SuggestionProvi
         return Warp[].class;
     }
 
-    @Override
-    public CompletableFuture<Suggestions> getSuggestions(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+    public CompletableFuture<Suggestions> getSuggestions(CommandContext<?> context, SuggestionsBuilder builder) {
         String start = builder.getRemaining().toLowerCase();
         data.stream()
                 .map(v -> v.name)

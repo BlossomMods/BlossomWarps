@@ -29,21 +29,24 @@ the mod at least once.
 ## Commands & their permissions
 
 - `/warp <warp>` - alias of `/warp <warp> {self}`  
-  Permission: `blossom.warps.warp` (default: true)
+  Permission: `blossom.warps.warp` (default: ALL)
 - `/warp <warp> <who>` - teleport a player to a warp point called `<warp>`  
-  Permission: `blossom.warps.warp.others` (default: OP level 2)
+  Permission: `blossom.warps.warp.others` (default: GAMEMASTERS)
 - `/warps` - alias of `/warps list`  
-  Permission: `blossom.warps.warps` (default: true)
+  Permission: `blossom.warps.warps` (default: ALL)
   - `list` - list all available warps
   - `add <name> [<position> <rotation>] [<dimension>]` - add a warp called `<warp>` in `<dimension>` at `<position>`
     with rotation: `<rotation>`. If position/rotation or dimension not provided, executors position will be used.  
-    Permission: `blossom.warps.add` (default: OP level 2)
+    Permission: `blossom.warps.add` (default: GAMEMASTERS)
   - `remove <name>` - removes a warp called `<name>`  
-    Permission: `blossom.warps.remove` (default: OP level 2)
+    Permission: `blossom.warps.remove` (default: GAMEMASTERS)
   - `add-global <name>` - add warp as global warp (accessible with `/<name>` after server restart, behavior not defined
     if command `/<name>` already exists)  
-    Permission: `blossom.warps.add.global` (default: OP level 2)  
-    As well as each global warp has `blossom.warps.global.<name>` (default: true)
+    Permission: `blossom.warps.add.global` (default: GAMEMASTERS)  
+    As well as each global warp has `blossom.warps.global.<name>` (default: ALL)
+
+For migration from 26.3 or earlier to 26.4 or later, see [the migration guide](https://github.com/BlossomMods/BlossomLib/blob/2.7.0%2B26.4/README.md).
+For use before 26.4, use the migration guide backwards.
 
 ## Translation keys
 only keys with available arguments are shown, for full list, please see

@@ -1,32 +1,33 @@
 package dev.codedsakura.blossom.warps;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.codedsakura.blossom.lib.BlossomLib;
 import dev.codedsakura.blossom.lib.config.BlossomConfig;
-import dev.codedsakura.blossom.lib.permissions.Permissions;
 import dev.codedsakura.blossom.lib.teleport.TeleportUtils;
 import dev.codedsakura.blossom.lib.text.DimName;
 import dev.codedsakura.blossom.lib.text.TextSuperJoiner;
 import dev.codedsakura.blossom.lib.text.TextUtils;
 import dev.codedsakura.blossom.lib.utils.CustomLogger;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.BooleanArgument;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.coordinates.RotationArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -49,20 +50,20 @@ public class BlossomWarps implements ModInitializer {
         warpController = new WarpController();
 
         BlossomLib.addCommand(literal("warp")
-                .requires(Permissions.require("blossom.warps.warp", true))
-                .then(argument("warp", StringArgumentType.string())
-                    .suggests(warpController)
+                .requires(PermissionPredicates.require(Identifier.fromNamespaceAndPath("blossom-warps", "warp"), true))
+                .then(argument("warp", StringArgument.string())
+                    .suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> warpController.getSuggestions(ctx, builder)))
                     .executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayerOrException();
                         return this.warpPlayer(ctx, player);
                     })
                         .then(argument("who", EntityArgument.player())
-                                .requires(Permissions.require("blossom.warps.warp.others", 2))
+                                .requires(PermissionPredicates.require(Identifier.fromNamespaceAndPath("blossom-warps", "warp/others"), PermissionLevel.GAMEMASTERS))
                                 .executes(ctx -> this.warpPlayer(ctx, EntityArgument.getPlayer(ctx, "who"))))));
 
 
         BlossomLib.addCommand(literal("warps")
-                .requires(Permissions.require("blossom.warps.warps", true))
+                .requires(PermissionPredicates.require(Identifier.fromNamespaceAndPath("blossom-warps", "warps"), true))
                 .executes(this::listWarpsAll)
                 .then(literal("list")
                         .executes(this::listWarpsAll)
@@ -70,8 +71,8 @@ public class BlossomWarps implements ModInitializer {
                                 .executes(this::listWarpsDim)))
 
                 .then(literal("add")
-                        .requires(Permissions.require("blossom.warps.add", 2))
-                        .then(argument("name", StringArgumentType.string())
+                        .requires(PermissionPredicates.require(Identifier.fromNamespaceAndPath("blossom-warps", "warps/add"), PermissionLevel.GAMEMASTERS))
+                        .then(argument("name", StringArgument.string())
                                 .executes(this::addWarpPlayerPos)
                                 .then(argument("position", Vec3Argument.vec3(true))
                                         .then(argument("rotation", RotationArgument.rotation())
@@ -79,8 +80,8 @@ public class BlossomWarps implements ModInitializer {
                                                 .then(argument("dimension", DimensionArgument.dimension())
                                                         .executes(this::addWarpDimension))))))
                 .then(literal("add-global")
-                        .requires(Permissions.require("blossom.warps.add.global", 2))
-                        .then(argument("name", StringArgumentType.string())
+                        .requires(PermissionPredicates.require(Identifier.fromNamespaceAndPath("blossom-warps", "warps/add/global"), PermissionLevel.GAMEMASTERS))
+                        .then(argument("name", StringArgument.string())
                                 .executes(this::addGlobalWarpPlayerPos)
                                 .then(argument("position", Vec3Argument.vec3(true))
                                         .then(argument("rotation", RotationArgument.rotation())
@@ -89,19 +90,18 @@ public class BlossomWarps implements ModInitializer {
                                                         .executes(this::addGlobalWarpDimension))))))
 
                 .then(literal("remove")
-                        .requires(Permissions.require("blossom.warps.remove", 2))
-                        .then(argument("warp", StringArgumentType.string())
-                                .suggests(warpController)
+                        .requires(PermissionPredicates.require(Identifier.fromNamespaceAndPath("blossom-warps", "warps/remove"), PermissionLevel.GAMEMASTERS))
+                        .then(argument("warp", StringArgument.string())
+                                .suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> warpController.getSuggestions(ctx, builder)))
                                 .executes(this::removeWarp)))
 
                 .then(literal("load-legacy")
-                        .requires(Permissions.require("blossom.warps.load-legacy", 4))
+                        .requires(PermissionPredicates.require(Identifier.fromNamespaceAndPath("blossom-warps", "warps/load-legacy"), PermissionLevel.OWNERS))
                         .executes(this::loadLegacyDefault)
-                        .then(argument("overwrite", BoolArgumentType.bool())
+                        .then(argument("overwrite", BooleanArgument.bool())
                                 .executes(this::loadLegacyArgument))));
 
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
+        BlossomLib.registerCommand(dispatcher -> {
             LOGGER.debug(warpController.getWarps());
             Optional.ofNullable(warpController.getWarps())
                     .orElse(List.of())
@@ -110,7 +110,7 @@ public class BlossomWarps implements ModInitializer {
                     .map(v -> v.name)
                     .forEach(warpName -> dispatcher
                             .register(literal(warpName)
-                                    .requires(Permissions.require("blossom.warps.global." + warpName, true))
+                                    .requires(PermissionPredicates.require(Identifier.fromNamespaceAndPath("blossom-warps", "global/" + warpName), true))
                                     .executes(ctx -> warpToName(ctx, warpName))));
         });
     }
@@ -137,7 +137,7 @@ public class BlossomWarps implements ModInitializer {
     }
 
     private int warpPlayer(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
-        String warpName = StringArgumentType.getString(ctx, "warp");
+        String warpName = StringArgument.getString(ctx, "warp");
         return warpPlayerToName(ctx, player, warpName);
     }
 
@@ -219,7 +219,7 @@ public class BlossomWarps implements ModInitializer {
     }
 
     private int addWarpPlayerPos(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        String name = StringArgumentType.getString(ctx, "name");
+        String name = StringArgument.getString(ctx, "name");
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         return addWarp(ctx, new Warp(
             name, player,
@@ -228,7 +228,7 @@ public class BlossomWarps implements ModInitializer {
     }
 
     private int addWarpPosRotDim(CommandContext<CommandSourceStack> ctx, ServerLevel dimension, boolean global) throws CommandSyntaxException {
-        String name = StringArgumentType.getString(ctx, "name");
+        String name = StringArgument.getString(ctx, "name");
         Vec3 position = Vec3Argument.getCoordinates(ctx, "position").getPosition(ctx.getSource());
         Vec2 rotation = RotationArgument.getRotation(ctx, "rotation").getRotation(ctx.getSource());
         ServerPlayer player = ctx.getSource().getPlayerOrException();
@@ -254,7 +254,7 @@ public class BlossomWarps implements ModInitializer {
     }
 
     private int addGlobalWarpPlayerPos(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        String name = StringArgumentType.getString(ctx, "name");
+        String name = StringArgument.getString(ctx, "name");
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         return addWarp(ctx, new Warp(
                 name, player,
@@ -274,7 +274,7 @@ public class BlossomWarps implements ModInitializer {
 
 
     private int removeWarp(CommandContext<CommandSourceStack> ctx) {
-        String warpName = StringArgumentType.getString(ctx, "warp");
+        String warpName = StringArgument.getString(ctx, "warp");
         LOGGER.info("removing warp {}", warpController.findWarp(warpName));
         boolean result = warpController.removeWarp(warpName);
         if (result) {
@@ -344,7 +344,7 @@ public class BlossomWarps implements ModInitializer {
     }
 
     private int loadLegacyArgument(CommandContext<CommandSourceStack> ctx) {
-        boolean overwrite = BoolArgumentType.getBool(ctx, "overwrite");
+        boolean overwrite = BooleanArgument.getBool(ctx, "overwrite");
 
         return loadLegacy(ctx, overwrite);
     }
